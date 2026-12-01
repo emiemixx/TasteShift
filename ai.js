@@ -1,8 +1,9 @@
 (function () {
   "use strict";
 
-  // Use same-origin Vercel Function by default. Never put the OpenRouter key in this file.
-  const AI_WORKER_URL = window.TASTESHIFT_AI_ENDPOINT || "/api/chat";
+  // Default to the existing OpenRouter/AI backend. A Vercel deployment can override
+  // this in `index.html` by setting window.TASTESHIFT_AI_ENDPOINT = "/api/chat".
+  const AI_WORKER_URL = window.TASTESHIFT_AI_ENDPOINT || "https://orzeszek-backend.vercel.app/api/chat";
   let history = [];
 
   if (
@@ -45,14 +46,13 @@
     );
   }
 
-  // Explain that the external AI service will receive chat messages; the key stays on the server.
   const chatNote = document.querySelector(".chat-note");
   if (chatNote) {
-    chatNote.textContent = "Wiadomości z czatu są wysyłane do usługi AI OpenRouter, aby przygotować odpowiedź. Nie wpisuj danych wrażliwych.";
+    chatNote.textContent = "Wiadomości z czatu są wysyłane do usługi AI, aby przygotować odpowiedź. Nie wpisuj danych wrażliwych.";
   }
   const settingsDescription = document.querySelector("#settingsPage .settings-page-description:last-child");
   if (settingsDescription) {
-    settingsDescription.textContent = "Ustawienia stylu zapisują się lokalnie w tej przeglądarce. Czat wysyła wiadomości do OpenRouter przez bezpieczny backend TasteShift.";
+    settingsDescription.textContent = "Ustawienia stylu zapisują się lokalnie w tej przeglądarce. Czat wysyła wiadomości do backendu AI.";
   }
 
   async function askAI(userText) {

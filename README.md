@@ -14,15 +14,30 @@ TasteShift to aplikacja o jedzeniu, która pomaga planować posiłki, wspierać 
 
 ## Czat AI Orzeszka (OpenRouter)
 
-Backend czatu znajduje się w `api/chat.js` i korzysta z endpointu zgodnego z OpenAI w OpenRouterze. Klucz API jest używany wyłącznie po stronie serwera — nie dodawaj go do plików frontendu ani repozytorium.
+Czat domyślnie używa działającego wcześniej backendu `https://orzeszek-backend.vercel.app/api/chat`. Jeśli backend TasteShift zostanie wdrożony na osobnym URL Vercel, można wskazać go przed załadowaniem `ai.js`:
 
-1. Zaimportuj repozytorium do Vercel i wdroż je jako projekt Vercel. Aplikacja jest statyczna, a `api/chat.js` zostanie udostępniony jako `/api/chat`.
+```html
+<script>
+  window.TASTESHIFT_AI_ENDPOINT = "https://twoja-aplikacja.vercel.app/api/chat";
+</script>
+<script src="ai.js"></script>
+```
+
+Zamiast tego, po wdrożeniu całego repozytorium na Vercel można użyć endpointu samego serwisu, ustawiając w frontendzie:
+
+```javascript
+window.TASTESHIFT_AI_ENDPOINT = "/api/chat";
+```
+
+Backend czatu znajduje się w `api/chat.js`. Klucz API jest używany wyłącznie po stronie serwera — nie dodawaj go do plików frontendu ani repozytorium.
+
+1. Zaimportuj repozytorium do Vercel i wdroż projekt wraz z `api/chat.js`.
 2. W ustawieniach projektu Vercel dodaj zmienną środowiskową `OPENROUTER_API_KEY` z kluczem z panelu OpenRouter.
-3. Opcjonalnie ustaw `OPENROUTER_MODEL` (domyślnie `openai/gpt-4o-mini`).
-4. Opcjonalnie ustaw `APP_ORIGIN` na pełny adres wdrożonej aplikacji (np. `https://twoja-aplikacja.vercel.app`). Gdy ta zmienna jest ustawiona, backend dopuszcza żądania z tego źródła.
-5. Ponownie wdroż projekt po dodaniu zmiennych i przetestuj czat.
+3. Opcjonalnie ustaw `OPENROUTER_MODEL` (np. `openai/gpt-4o-mini`).
+4. Opcjonalnie ustaw `APP_ORIGIN` na pełny adres wdrożonej aplikacji, np. `https://twoja-aplikacja.vercel.app`.
+5. Ponownie wdroż projekt i przetestuj czat.
 
-Obecne wdrożenie wyłącznie na GitHub Pages nie uruchomi funkcji `/api/chat`; aplikację należy wdrożyć na Vercel razem z backendem albo skonfigurować własny hosting obsługujący funkcje serverless. Wiadomości z czatu są przesyłane do OpenRoutera w celu wygenerowania odpowiedzi. Nie wysyłaj w czacie danych wrażliwych.
+Obecne wdrożenie wyłącznie na GitHub Pages nie uruchamia folderu `api/`. Dlatego frontend musi wskazywać zewnętrzny endpoint backendu albo cała aplikacja musi być wdrożona na Vercel.
 
 ## Dla kogo
 
