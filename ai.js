@@ -5,7 +5,14 @@
   // this in `index.html` by setting window.TASTESHIFT_AI_ENDPOINT = "/api/chat".
   const AI_WORKER_URL =
     window.TASTESHIFT_AI_ENDPOINT || "/api/chat";
+  const MAX_USER_MESSAGES = 50;
+  const MESSAGE_COUNT_KEY = "tasteshift_chat_message_count";
   let history = [];
+  let userMessageCount = 0;
+
+  try {
+    userMessageCount = Number(sessionStorage.getItem(MESSAGE_COUNT_KEY)) || 0;
+  } catch (e) {}
 
   if (
     typeof answerFoodQuestion !== "function" ||
@@ -58,7 +65,7 @@
 
   async function askAI(userText) {
     const controller = new AbortController();
-    // OpenRouter can take longer than 20 seconds, especially with free models.
+    // Keep a per-request safety timeout; this is separate from the 50-message chat limit.
     const timer = setTimeout(() => controller.abort(), 55000);
 
     try {
@@ -107,13 +114,23 @@
     if (!event.target || event.target.id !== "chatForm") return;
 
     event.stopImmediatePropagation();
-    event.preventEvent && event.preventEvent();
     event.preventDefault();
 
     if (chatReplyPending) return;
 
     const message = chatInput.value.trim();
     if (!message) return;
+
+    if (userMessageCount >= MAX_USER_MESSAGES) {
+      addChatMessage("Osiągnięto limit 50 wiadomości w tej sesji czatu. Odśwież stronę, aby rozpocząć nową sesję.", "mascot");
+      chatSendButton.disabled = true;
+      return;
+    }
+
+    userMessageCount += 1;
+    try {
+      sessionStorage.setItem(MESSAGE_COUNT_KEY, String(userMessageCount));
+    } catch (e) {}
 
     chatReplyPending = true;
     chatSendButton.disabled = true;
