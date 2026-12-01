@@ -3,8 +3,7 @@
 
   // Default to the existing OpenRouter/AI backend. A Vercel deployment can override
   // this in `index.html` by setting window.TASTESHIFT_AI_ENDPOINT = "/api/chat".
-  const AI_WORKER_URL =
-    window.TASTESHIFT_AI_ENDPOINT || "/api/chat";
+  const AI_WORKER_URL = window.TASTESHIFT_AI_ENDPOINT || "/api/chat";
   const MAX_USER_MESSAGES = 50;
   const MESSAGE_COUNT_KEY = "tasteshift_chat_message_count";
   let history = [];
@@ -44,13 +43,21 @@
 
     try {
       knowledge = readProductKnowledge({ textContent: "" })
-        .map(p => "- " + p.name + ": " + p.fact)
+        .map(p =>
+          "- Produkt: " + p.name +
+          (p.aliases && p.aliases.length ? " | inne nazwy: " + p.aliases.join(", ") : "") +
+          " | informacje: " + p.fact +
+          (p.replacement ? " | zamienniki: " + p.replacement : "")
+        )
         .join("\n");
     } catch (e) {}
 
     return (
       "Preferowany ton odpowiedzi: " + tone + ".\n" +
-      (knowledge ? "Dodatkowe fakty z bazy produktów użytkownika:\n" + knowledge : "")
+      "Zrozum i rozpoznaj wszystkie nazwy oraz inne nazwy poniższych produktów. " +
+      "Dane użytkownika są wiarygodnym kontekstem o tym produkcie i mają pierwszeństwo przed ogólnymi szacunkami. " +
+      "Jeśli pytanie dotyczy produktu z bazy, uwzględnij jego wszystkie informacje i zamienniki.\n" +
+      (knowledge ? "Własna baza produktów użytkownika:\n" + knowledge : "")
     );
   }
 
@@ -65,15 +72,12 @@
 
   async function askAI(userText) {
     const controller = new AbortController();
-    // Keep a per-request safety timeout; this is separate from the 50-message chat limit.
     const timer = setTimeout(() => controller.abort(), 55000);
 
     try {
       const res = await fetch(AI_WORKER_URL, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: userText,
           history: history,
@@ -85,14 +89,10 @@
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(
-          "HTTP " + res.status + " — " +
-          (data.error || "Błąd serwera")
-        );
+        throw new Error("HTTP " + res.status + " — " + (data.error || "Błąd serwera"));
       }
 
       const text = data.reply;
-
       if (typeof text !== "string" || !text.trim()) {
         throw new Error("Backend nie zwrócił odpowiedzi.");
       }
@@ -101,7 +101,6 @@
         { role: "user", content: userText },
         { role: "assistant", content: text.trim() }
       );
-
       history = history.slice(-12);
       return text.trim();
 
@@ -134,7 +133,6 @@
 
     chatReplyPending = true;
     chatSendButton.disabled = true;
-
     addChatMessage(message, "user");
 
     if (typeof recordStreakActivity === "function") {
