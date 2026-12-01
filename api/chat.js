@@ -1,14 +1,12 @@
 // Vercel serverless endpoint for TasteShift chat.
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const CHAT_MODEL = "openai/gpt-4o-mini";
 const MAX_MESSAGE_LENGTH = 1000;
 const MAX_CONTEXT_LENGTH = 6000;
 const MAX_HISTORY_ITEMS = 12;
 
 const SYSTEM_PROMPT = [
   "Jesteś Orzeszkiem, przyjazną wiewiórką aplikacji TasteShift.",
-  "Odpowiadasz po polsku. Mów krótko i konkretnie, maksymalnie w 2–3 zdaniach.",
-  "Nie urywaj myśli, doprowadź każdą odpowiedź do naturalnej pełnej końcówki.",
+  "Odpowiadasz po polsku, jasno i maksymalnie w 5 zdaniach.",
   "Pomagasz w składnikach, przepisach, zamiennikach i pomysłach na posiłki.",
   "Nie proponujesz głodówek, restrykcyjnych diet ani odchudzania.",
   "Nie diagnozujesz i nie zastępujesz specjalisty.",
@@ -84,9 +82,6 @@ module.exports = async function handler(req, res) {
     { role: "user", content: message }
   ];
 
-  const upstreamController = new AbortController();
-  const upstreamTimer = setTimeout(() => upstreamController.abort(), 45000);
-
   try {
     const upstream = await fetch(OPENROUTER_URL, {
       method: "POST",
@@ -97,15 +92,14 @@ module.exports = async function handler(req, res) {
         "X-Title": "TasteShift"
       },
       body: JSON.stringify({
-        model: CHAT_MODEL,
+        model: process.env.OPENROUTER_MODEL || "openai/gpt-4o-mini",
         messages,
-        max_tokens: 300,
-        temperature: 0.5
-      }),
-      signal: upstreamController.signal
+        max_tokens: 500,
+        temperature: 0.7
+      })
     });
 
-    const result = await upstream.json().catch(() => ({}));
+    const result = await upstream.json().catch(()(=> ({})));
     if (!upstream.ok) {
       console.error("OpenRouter request failed with status", upstream.status);
       return sendJson(res, 502, { error: "Usługa AI chwilowo nie odpowiada. Spróbuj ponownie za chwilę." });
@@ -118,13 +112,7 @@ module.exports = async function handler(req, res) {
 
     return sendJson(res, 200, { reply: reply.trim() });
   } catch (error) {
-    if (error?.name === "AbortError") {
-      console.error("OpenRouter request timed out");
-      return sendJson(res, 504, { error: "Usługa AI odpowiada zbyt długo. Spróbuj krótszego pytania." });
-    }
     console.error("OpenRouter connection error:", error?.message || "unknown error");
     return sendJson(res, 502, { error: "Nie udało się połączyć z usługą AI. Spróbuj ponownie za chwilę." });
-  } finally {
-    clearTimeout(upstreamTimer);
   }
 };
