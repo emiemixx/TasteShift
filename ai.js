@@ -1,11 +1,11 @@
 (function () {
   "use strict";
 
-  // Czat działa przez własny endpoint tej wersji Vercel.
-  // Nie używaj zewnętrznego hosta: inaczej przeglądarka blokuje żądanie CORS.
+  // Use this Vercel deployment's own API route to avoid cross-origin CORS failures.
   const AI_WORKER_URL = window.TASTESHIFT_AI_ENDPOINT || "/api/chat";
   const MAX_USER_MESSAGES = 50;
   const MESSAGE_COUNT_KEY = "tasteshift_chat_message_count";
+  const SETTINGS_TUTORIAL_PROMPT = "Kliknij trzy kropki u góry i wybierz tryb i styl.";
   let history = [];
   let userMessageCount = 0;
 
@@ -64,6 +64,94 @@
   const settingsDescription = document.querySelector("#settingsPage .settings-page-description:last-child");
   if (settingsDescription) {
     settingsDescription.textContent = "Ustawienia stylu zapisują się lokalnie w tej przeglądarce. Czat wysyła wiadomości do backendu AI.";
+  }
+
+  // Keep the style menu unavailable until Orzeszek has pointed it out in the welcome guide.
+  const menuToggle = document.getElementById("menuToggle");
+  const speechText = document.getElementById("speechText");
+  if (menuToggle && speechText) {
+    const updateMenuAvailability = () => {
+      const pointedOut = speechText.textContent.trim() === SETTINGS_TUTORIAL_PROMPT;
+      menuToggle.disabled = !pointedOut;
+      menuToggle.setAttribute("aria-disabled", String(!pointedOut));
+      menuToggle.title = pointedOut ? "Wybierz tryb i styl" : "Poczekaj, aż Orzeszek pokaże ustawienia";
+    };
+    updateMenuAvailability();
+    new MutationObserver(updateMenuAvailability).observe(speechText, {
+      childList: true,
+      characterData: true,
+      subtree: true
+    });
+  }
+
+  // When the weight-loss goal is selected, require current and target weights.
+  const goalForm = document.getElementById("goal-form");
+  const loseGoal = document.getElementById("goal-lose");
+  const currentWeight = document.getElementById("weight");
+  const currentWeightLabel = document.querySelector('label[for="weight"]');
+  if (goalForm && loseGoal && currentWeight) {
+    const weightGrid = currentWeight.closest(".measurements");
+    const targetField = document.createElement("div");
+    targetField.className = "weight-target-field";
+    targetField.hidden = true;
+
+    const targetLabel = document.createElement("label");
+    targetLabel.className = "field-label";
+    targetLabel.htmlFor = "targetWeight";
+    targetLabel.textContent = "Waga docelowa";
+
+    const targetWrap = document.createElement("div");
+    targetWrap.className = "input-with-unit";
+    const targetWeight = document.createElement("input");
+    targetWeight.id = "targetWeight";
+    targetWeight.name = "targetWeight";
+    targetWeight.type = "number";
+    targetWeight.inputMode = "decimal";
+    targetWeight.min = "20";
+    targetWeight.max = "350";
+    targetWeight.step = "0.1";
+    targetWeight.placeholder = "Np. 65";
+    targetWeight.setAttribute("aria-describedby", "targetWeightHint");
+    const targetUnit = document.createElement("span");
+    targetUnit.className = "unit";
+    targetUnit.textContent = "kg";
+    targetWrap.append(targetWeight, targetUnit);
+    const targetHint = document.createElement("p");
+    targetHint.className = "optional-note";
+    targetHint.id = "targetWeightHint";
+    targetHint.textContent = "Wpisz wagę, do której chcesz dążyć. Bez presji — możesz zmienić cel później.";
+    targetField.append(targetLabel, targetWrap, targetHint);
+    if (weightGrid) weightGrid.insertAdjacentElement("afterend", targetField);
+
+    const updateWeightFields = () => {
+      const isLosingWeight = loseGoal.checked;
+      currentWeight.required = isLosingWeight;
+      targetWeight.required = isLosingWeight;
+      targetField.hidden = !isLosingWeight;
+      if (currentWeightLabel) {
+        currentWeightLabel.textContent = isLosingWeight ? "Waga teraźniejsza" : "Waga (opcjonalnie)";
+      }
+      if (!isLosingWeight) targetWeight.value = "";
+    };
+
+    loseGoal.addEventListener("change", updateWeightFields);
+    updateWeightFields();
+
+    // The existing form handler saves its normal fields; persist the extra target field too.
+    goalForm.addEventListener("submit", () => {
+      if (!loseGoal.checked) return;
+      try {
+        const key = "tasteshift.selected-goals.v1";
+        const saved = JSON.parse(localStorage.getItem(key) || "null");
+        if (saved && typeof saved === "object") {
+          saved.weight = currentWeight.value;
+          saved.targetWeight = targetWeight.value;
+          localStorage.setItem(key, JSON.stringify(saved));
+        }
+      } catch (error) {
+        console.warn("Nie udało się zapisać wagi docelowej.", error);
+      }
+    });
   }
 
   async function askAI(userText) {
@@ -127,7 +215,6 @@
     chatReplyPending = true;
     chatSendButton.disabled = true;
     addChatMessage(message, "user");
-
     if (typeof recordStreakActivity === "function") recordStreakActivity();
     chatInput.value = "";
 
