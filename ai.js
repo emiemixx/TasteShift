@@ -3,7 +3,7 @@
 
   // Default to the existing OpenRouter/AI backend. A Vercel deployment can override
   // this in `index.html` by setting window.TASTESHIFT_AI_ENDPOINT = "/api/chat".
-  const AI_WORKER_URL = window.TASTESHIFT_AI_ENDPOINT || "https://orzeszek-backend.vercel.app/api/chat";
+  const AI_WORKER_URL = "/api/chat";
   let history = [];
 
   if (
