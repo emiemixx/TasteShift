@@ -99,7 +99,7 @@ module.exports = async function handler(req, res) {
       })
     });
 
-    const result = await upstream.json().catch(()(=> ({})));
+    const result = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
       console.error("OpenRouter request failed with status", upstream.status);
       return sendJson(res, 502, { error: "Usługa AI chwilowo nie odpowiada. Spróbuj ponownie za chwilę." });

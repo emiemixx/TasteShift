@@ -1,9 +1,10 @@
 (function () {
   "use strict";
 
-  // Default to the existing OpenRouter/AI backend. A Vercel deployment can override
-  // this in `index.html` by setting window.TASTESHIFT_AI_ENDPOINT = "/api/chat".
-  const AI_WORKER_URL = window.TASTESHIFT_AI_ENDPOINT || "/api/chat";
+  // Use the known-working shared AI backend by default (GitHub Pages and Vercel).
+  // Set window.TASTESHIFT_AI_ENDPOINT before loading this file to override it.
+  const AI_WORKER_URL =
+    window.TASTESHIFT_AI_ENDPOINT || "https://orzeszek-backend.vercel.app/api/chat";
   const MAX_USER_MESSAGES = 50;
   const MESSAGE_COUNT_KEY = "tasteshift_chat_message_count";
   let history = [];
@@ -31,7 +32,6 @@
     };
 
     let tone = "neutralny i rzeczowy";
-
     try {
       const picked = Array.from(selectedStyleIds())
         .map(id => styleMap[id])
@@ -40,7 +40,6 @@
     } catch (e) {}
 
     let knowledge = "";
-
     try {
       knowledge = readProductKnowledge({ textContent: "" })
         .map(p =>
@@ -54,9 +53,7 @@
 
     return (
       "Preferowany ton odpowiedzi: " + tone + ".\n" +
-      "Zrozum i rozpoznaj wszystkie nazwy oraz inne nazwy poniższych produktów. " +
-      "Dane użytkownika są wiarygodnym kontekstem o tym produkcie i mają pierwszeństwo przed ogólnymi szacunkami. " +
-      "Jeśli pytanie dotyczy produktu z bazy, uwzględnij jego wszystkie informacje i zamienniki.\n" +
+      "Rozpoznawaj wszystkie nazwy i aliasy produktów. Uwzględniaj informacje oraz zamienniki z własnej bazy użytkownika, jeśli pytanie dotyczy danego produktu.\n" +
       (knowledge ? "Własna baza produktów użytkownika:\n" + knowledge : "")
     );
   }
@@ -87,7 +84,6 @@
       });
 
       const data = await res.json().catch(() => ({}));
-
       if (!res.ok) {
         throw new Error("HTTP " + res.status + " — " + (data.error || "Błąd serwera"));
       }
@@ -103,7 +99,6 @@
       );
       history = history.slice(-12);
       return text.trim();
-
     } finally {
       clearTimeout(timer);
     }
@@ -114,7 +109,6 @@
 
     event.stopImmediatePropagation();
     event.preventDefault();
-
     if (chatReplyPending) return;
 
     const message = chatInput.value.trim();
@@ -135,22 +129,17 @@
     chatSendButton.disabled = true;
     addChatMessage(message, "user");
 
-    if (typeof recordStreakActivity === "function") {
-      recordStreakActivity();
-    }
-
+    if (typeof recordStreakActivity === "function") recordStreakActivity();
     chatInput.value = "";
 
     const typing = document.createElement("div");
     typing.className = "chat-message mascot chat-typing";
     typing.setAttribute("aria-label", "Orzeszek pisze");
     typing.innerHTML = "<span></span><span></span><span></span>";
-
     chatMessages.append(typing);
     chatMessages.scrollTop = chatMessages.scrollHeight;
 
     let reply;
-
     try {
       reply = await askAI(message);
     } catch (err) {
@@ -159,7 +148,6 @@
     }
 
     typing.remove();
-
     try {
       await streamChatMessage(reply);
     } finally {
