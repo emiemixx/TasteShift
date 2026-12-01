@@ -1,9 +1,8 @@
-
 (function () {
   "use strict";
 
-  const AI_WORKER_URL = "https://orzeszek-backend.vercel.app/api/chat";
-  const DEBUG = true;
+  // Use same-origin Vercel Function by default. Never put the OpenRouter key in this file.
+  const AI_WORKER_URL = window.TASTESHIFT_AI_ENDPOINT || "/api/chat";
   let history = [];
 
   if (
@@ -41,15 +40,19 @@
     } catch (e) {}
 
     return (
-      "Jesteś Orzeszkiem, przyjazną wiewiórką aplikacji TasteShift. " +
-      "Odpowiadasz po polsku, jasno i maksymalnie w 5 zdaniach. " +
-      "Ton: " + tone + ". " +
-      "Pomagasz w składnikach, przepisach, zamiennikach i pomysłach na posiłki. " +
-      "Nie proponujesz głodówek, restrykcyjnych diet ani odchudzania. " +
-      "Nie diagnozujesz i nie zastępujesz specjalisty. " +
-      "Nie zawstydzasz użytkownika.\n" +
-      (knowledge ? "Baza produktów:\n" + knowledge : "")
+      "Preferowany ton odpowiedzi: " + tone + ".\n" +
+      (knowledge ? "Dodatkowe fakty z bazy produktów użytkownika:\n" + knowledge : "")
     );
+  }
+
+  // Explain that the external AI service will receive chat messages; the key stays on the server.
+  const chatNote = document.querySelector(".chat-note");
+  if (chatNote) {
+    chatNote.textContent = "Wiadomości z czatu są wysyłane do usługi AI OpenRouter, aby przygotować odpowiedź. Nie wpisuj danych wrażliwych.";
+  }
+  const settingsDescription = document.querySelector("#settingsPage .settings-page-description:last-child");
+  if (settingsDescription) {
+    settingsDescription.textContent = "Ustawienia stylu zapisują się lokalnie w tej przeglądarce. Czat wysyła wiadomości do OpenRouter przez bezpieczny backend TasteShift.";
   }
 
   async function askAI(userText) {
@@ -134,14 +137,6 @@
       reply = await askAI(message);
     } catch (err) {
       console.error("AI niedostępne:", err);
-
-      if (DEBUG) {
-        addChatMessage(
-          "[Diagnostyka] " + (err.message || "Nieznany błąd"),
-          "mascot"
-        );
-      }
-
       reply = addChatStyle(answerFoodQuestion(message));
     }
 
