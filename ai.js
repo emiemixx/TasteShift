@@ -1,10 +1,9 @@
 (function () {
   "use strict";
 
-  // Use the known-working shared AI backend by default (GitHub Pages and Vercel).
-  // Set window.TASTESHIFT_AI_ENDPOINT before loading this file to override it.
-  const AI_WORKER_URL =
-    window.TASTESHIFT_AI_ENDPOINT || "https://orzeszek-backend.vercel.app/api/chat";
+  // Czat działa przez własny endpoint tej wersji Vercel.
+  // Nie używaj zewnętrznego hosta: inaczej przeglądarka blokuje żądanie CORS.
+  const AI_WORKER_URL = window.TASTESHIFT_AI_ENDPOINT || "/api/chat";
   const MAX_USER_MESSAGES = 50;
   const MESSAGE_COUNT_KEY = "tasteshift_chat_message_count";
   let history = [];
