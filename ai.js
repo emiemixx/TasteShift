@@ -4,7 +4,7 @@
   // Default to the existing OpenRouter/AI backend. A Vercel deployment can override
   // this in `index.html` by setting window.TASTESHIFT_AI_ENDPOINT = "/api/chat".
   const AI_WORKER_URL =
-  window.TASTESHIFT_AI_ENDPOINT || "/api/chat";
+    window.TASTESHIFT_AI_ENDPOINT || "/api/chat";
   let history = [];
 
   if (
@@ -58,7 +58,8 @@
 
   async function askAI(userText) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    // OpenRouter can take longer than 20 seconds, especially with free models.
+    const timer = setTimeout(() => controller.abort(), 55000);
 
     try {
       const res = await fetch(AI_WORKER_URL, {
@@ -106,6 +107,7 @@
     if (!event.target || event.target.id !== "chatForm") return;
 
     event.stopImmediatePropagation();
+    event.preventEvent && event.preventEvent();
     event.preventDefault();
 
     if (chatReplyPending) return;
