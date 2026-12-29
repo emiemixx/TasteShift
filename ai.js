@@ -4,10 +4,36 @@
   const AI_WORKER_URL = window.TASTESHIFT_AI_ENDPOINT || "https://orzeszek-backend.vercel.app/api/chat";
   const MAX_USER_MESSAGES = 50;
   const MESSAGE_COUNT_KEY = "tasteshift_chat_message_count";
+  const CHAT_CACHE_KEY = "tasteshift_chat_answer_cache_v1";
   const PLAN_KEY = "tasteshift.generated-diet-plan.v1";
   const GOALS_KEY = "tasteshift.selected-goals.v1";
   let history = [];
   let userMessageCount = 0;
+
+  function cacheKey(text) {
+    return String(text || "")
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function readCachedReply(text) {
+    try {
+      const cache = JSON.parse(sessionStorage.getItem(CHAT_CACHE_KEY) || "{}");
+      return typeof cache[cacheKey(text)] === "string" ? cache[cacheKey(text)] : "";
+    } catch (error) { return ""; }
+  }
+
+  function rememberCachedReply(text, reply) {
+    try {
+      const cache = JSON.parse(sessionStorage.getItem(CHAT_CACHE_KEY) || "{}");
+      cache[cacheKey(text)] = reply;
+      const entries = Object.entries(cache).slice(-30);
+      sessionStorage.setItem(CHAT_CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
+    } catch (error) {}
+  }
 
   try { userMessageCount = Math.max(0, Number(sessionStorage.getItem(MESSAGE_COUNT_KEY)) || 0); } catch (error) {}
 
@@ -43,6 +69,8 @@
     if (settingsDescription) settingsDescription.textContent = "Ustawienia stylu zapisują się lokalnie w tej przeglądarce. Czat Orzeszka korzysta z OpenRouter.";
 
     async function askAI(userText) {
+      const cached = readCachedReply(userText);
+      if (cached) return cached;
       const controller = new AbortController();
       const timer = window.setTimeout(() => controller.abort(), 55000);
       try {
@@ -58,6 +86,7 @@
         const reply = data.reply.trim();
         history.push({ role: "user", content: userText }, { role: "assistant", content: reply });
         history = history.slice(-12);
+        rememberCachedReply(userText, reply);
         return reply;
       } finally {
         window.clearTimeout(timer);

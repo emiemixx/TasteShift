@@ -2618,6 +2618,9 @@
 
     function answerFoodQuestion(question) {
       const text = normalizeChatText(question);
+      if (/tw(oj|oja|oje).*(ulub|najbardziej)|ulub.*owoc|owoc.*ulub/.test(text)) {
+        return "Nie mam własnych gustów ani ulubionych owoców — mogę jednak pomóc wybrać coś, co pasuje do Ciebie. Napisz, czy lubisz owoce słodkie, kwaśne czy soczyste oraz co masz zamiar z nimi zrobić.";
+      }
       const asksAboutComfort = /bed(e|e) sie czul|bed(e|e) sie czula|czul sie dobrze|czula sie dobrze|samopocz|zle po|dobrze po|ciezko na zoladku|jak sie bede|czy mi zaszkodzi|jak zareaguje/.test(text);
       if (asksAboutComfort) {
         comfortFollowUpPending = true;
