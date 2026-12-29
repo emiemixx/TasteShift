@@ -16,6 +16,18 @@ const SYSTEM_PROMPT = [
 
 function sendJson(res, status, payload) { return res.status(status).json(payload); }
 
+function extractReply(content) {
+  if (typeof content === "string") return content.trim();
+  if (Array.isArray(content)) {
+    return content
+      .filter(part => part && typeof part.text === "string")
+      .map(part => part.text)
+      .join("")
+      .trim();
+  }
+  return "";
+}
+
 module.exports = async function handler(req, res) {
   const appOrigin = process.env.APP_ORIGIN;
   const requestOrigin = req.headers.origin;
@@ -53,41 +65,56 @@ module.exports = async function handler(req, res) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
   try {
-    const upstream = await fetch(OPENROUTER_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        ...(process.env.APP_ORIGIN ? { "HTTP-Referer": process.env.APP_ORIGIN } : {}),
-        "X-Title": "TasteShift"
-      },
-      body: JSON.stringify({ model: "openrouter/free", messages, max_tokens: 700, temperature: 0.6 }),
-      signal: controller.signal
-    });
-    const result = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      console.error("OpenRouter request failed:", {
-        status: upstream.status,
-        code: result?.error?.code,
-        type: result?.error?.type
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const upstream = await fetch(OPENROUTER_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          ...(process.env.APP_ORIGIN ? { "HTTP-Referer": process.env.APP_ORIGIN } : {}),
+          "X-Title": "TasteShift"
+        },
+        body: JSON.stringify({
+          model: "openrouter/free",
+          provider: { sort: "throughput" },
+          messages,
+          max_tokens: 700,
+          temperature: 0.6
+        }),
+        signal: controller.signal
       });
-      if (upstream.status === 401 || upstream.status === 403) {
-        return sendJson(res, 502, { error: "Klucz OpenRouter jest nieprawidłowy lub nie ma wymaganych uprawnień." });
+      const result = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        console.error("OpenRouter request failed:", {
+          status: upstream.status,
+          code: result?.error?.code,
+          type: result?.error?.type
+        });
+        if (upstream.status === 401 || upstream.status === 403) {
+          return sendJson(res, 502, { error: "Klucz OpenRouter jest nieprawidłowy lub nie ma wymaganych uprawnień." });
+        }
+        if (upstream.status === 429) {
+          return sendJson(res, 502, { error: "OpenRouter przekroczył limit lub saldo konta jest niewystarczające." });
+        }
+        if (upstream.status === 402) {
+          return sendJson(res, 502, { error: "OpenRouter wymaga środków na koncie albo limit wydatków klucza został wyczerpany." });
+        }
+        if (upstream.status === 400) {
+          return sendJson(res, 502, { error: "Model OpenRouter jest nieprawidłowy lub niedostępny." });
+        }
+        return sendJson(res, 502, { error: "Usługa AI chwilowo nie odpowiada. Spróbuj ponownie za chwilę." });
       }
-      if (upstream.status === 429) {
-        return sendJson(res, 502, { error: "OpenRouter przekroczył limit lub saldo konta jest niewystarczające." });
-      }
-      if (upstream.status === 402) {
-        return sendJson(res, 502, { error: "OpenRouter wymaga środków na koncie albo limit wydatków klucza został wyczerpany." });
-      }
-      if (upstream.status === 400) {
-        return sendJson(res, 502, { error: "Model OpenRouter jest nieprawidłowy lub niedostępny." });
-      }
-      return sendJson(res, 502, { error: "Usługa AI chwilowo nie odpowiada. Spróbuj ponownie za chwilę." });
+
+      const reply = extractReply(result?.choices?.[0]?.message?.content);
+      if (reply) return sendJson(res, 200, { reply });
+      console.warn("OpenRouter returned no text:", {
+        model: result?.model,
+        finishReason: result?.choices?.[0]?.finish_reason,
+        attempt: attempt + 1
+      });
     }
-    const reply = result?.choices?.[0]?.message?.content;
-    if (typeof reply !== "string" || !reply.trim()) return sendJson(res, 502, { error: "Usługa AI nie zwróciła odpowiedzi." });
-    return sendJson(res, 200, { reply: reply.trim() });
+
+    return sendJson(res, 502, { error: "Darmowy model chwilowo nie wygenerował tekstu. Spróbuj ponownie za chwilę." });
   } catch (error) {
     return sendJson(res, 502, { error: "Nie udało się połączyć z OpenRouter. Spróbuj ponownie za chwilę." });
   } finally { clearTimeout(timeout); }
