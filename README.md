@@ -37,6 +37,8 @@ Backend czatu znajduje się w `api/chat.js`. Klucz API jest używany wyłącznie
 4. Opcjonalnie ustaw `APP_ORIGIN` na pełny adres wdrożonej aplikacji, np. `https://twoja-aplikacja.vercel.app`.
 5. Ponownie wdroż projekt i przetestuj czat.
 
+Historia czatu i licznik limitu są przechowywane w `sessionStorage` przeglądarki. Historia pozostaje dostępna po odświeżeniu tej samej karty; limit 50 wiadomości resetuje się po odświeżeniu strony.
+
 Obecne wdrożenie wyłącznie na GitHub Pages nie uruchamia folderu `api/`. Dlatego frontend musi wskazywać zewnętrzny endpoint backendu albo cała aplikacja musi być wdrożona na Vercel.
 
 ## Dla kogo

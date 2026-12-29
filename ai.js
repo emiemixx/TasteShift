@@ -4,14 +4,17 @@
   const AI_WORKER_URL = window.TASTESHIFT_AI_ENDPOINT || "https://orzeszek-backend.vercel.app/api/chat";
   const MAX_USER_MESSAGES = 50;
   const MESSAGE_COUNT_KEY = "tasteshift_chat_message_count";
+  const CHAT_HISTORY_KEY = "tasteshift_chat_history_v1";
   const CHAT_CACHE_KEY = "tasteshift_chat_answer_cache_v1";
   const PLAN_KEY = "tasteshift.generated-diet-plan.v1";
   const GOALS_KEY = "tasteshift.selected-goals.v1";
   let history = [];
+  let transcript = [];
   let userMessageCount = 0;
 
   function cacheKey(text) {
-    return String(text || "")
+    const recentContext = history.slice(-6).map(item => item.role + ":" + item.content).join("|");
+    return (recentContext + "|current:" + String(text || ""))
       .toLowerCase()
       .normalize("NFKD")
       .replace(/[\u0300-\u036f]/g, "")
@@ -35,11 +38,45 @@
     } catch (error) {}
   }
 
-  try { userMessageCount = Math.max(0, Number(sessionStorage.getItem(MESSAGE_COUNT_KEY)) || 0); } catch (error) {}
+  function loadTranscript() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(CHAT_HISTORY_KEY) || "[]");
+      return Array.isArray(saved)
+        ? saved.filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string").slice(-100)
+        : [];
+    } catch (error) { return []; }
+  }
+
+  function saveTranscript() {
+    try { sessionStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(transcript.slice(-100))); } catch (error) {}
+  }
+
+  function renderTranscript() {
+    transcript.forEach(item => {
+      const message = document.createElement("div");
+      message.className = "chat-message " + (item.role === "user" ? "user" : "mascot");
+      message.textContent = item.content;
+      chatMessages.append(message);
+    });
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  try {
+    const navigation = performance.getEntriesByType("navigation")[0];
+    if (navigation && navigation.type === "reload") sessionStorage.removeItem(MESSAGE_COUNT_KEY);
+    userMessageCount = Math.max(0, Number(sessionStorage.getItem(MESSAGE_COUNT_KEY)) || 0);
+  } catch (error) {}
 
   if (typeof answerFoodQuestion !== "function" || typeof streamChatMessage !== "function") {
     console.warn("ai.js: nie znaleziono funkcji czatu.");
   } else {
+    transcript = loadTranscript();
+    history = transcript.slice(-20);
+    if (transcript.length) {
+      chatMessages.querySelectorAll(".chat-message").forEach(message => message.remove());
+      renderTranscript();
+    }
+
     function systemPrompt() {
       const styleMap = { sarcasm: "lekko sarkastyczny, ale życzliwy", kind: "ciepły i uprzejmy", motivation: "konkretny i motywujący", educational: "edukacyjny", neutral: "neutralny i rzeczowy" };
       let tone = "neutralny i rzeczowy";
@@ -64,7 +101,7 @@
     }
 
     const chatNote = document.querySelector(".chat-note");
-    if (chatNote) chatNote.textContent = "Czat korzysta z OpenRouter przez serwer TasteShift. Nie wpisuj danych wrażliwych. Limit: 50 wiadomości na sesję.";
+    if (chatNote) chatNote.textContent = "Historia rozmowy jest zapisywana w tej karcie przeglądarki. Limit: 50 wiadomości do odświeżenia strony. Nie wpisuj danych wrażliwych.";
     const settingsDescription = document.querySelector("#settingsPage .settings-page-description:last-child");
     if (settingsDescription) settingsDescription.textContent = "Ustawienia stylu zapisują się lokalnie w tej przeglądarce. Czat Orzeszka korzysta z OpenRouter.";
 
@@ -77,15 +114,13 @@
         const response = await fetch(AI_WORKER_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: userText, history: history.slice(-12), style: systemPrompt() }),
+          body: JSON.stringify({ message: userText, history: history.slice(-20), style: systemPrompt() }),
           signal: controller.signal
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || "Usługa AI chwilowo nie odpowiada.");
         if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("Usługa AI nie zwróciła odpowiedzi.");
         const reply = data.reply.trim();
-        history.push({ role: "user", content: userText }, { role: "assistant", content: reply });
-        history = history.slice(-12);
         rememberCachedReply(userText, reply);
         return reply;
       } finally {
@@ -111,6 +146,20 @@
     }
 
     const chatSendButton = chatForm.querySelector(".chat-send");
+    const showLimitReached = () => {
+      chatInput.disabled = true;
+      chatSendButton.disabled = true;
+      if (!chatMessages.querySelector(".chat-limit-notice")) {
+        const notice = document.createElement("div");
+        notice.className = "chat-message mascot chat-limit-notice";
+        notice.textContent = "Wykorzystano limit 50 wiadomości w tej sesji czatu. Odśwież stronę, aby rozpocząć nową sesję.";
+        chatMessages.append(notice);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+    };
+
+    if (userMessageCount >= MAX_USER_MESSAGES) showLimitReached();
+
     document.addEventListener("submit", async event => {
       if (!event.target || event.target.id !== "chatForm") return;
       event.preventDefault();
@@ -119,9 +168,7 @@
       const text = chatInput.value.trim();
       if (!text) return;
       if (userMessageCount >= MAX_USER_MESSAGES) {
-        addChatMessage("Wykorzystano limit 50 wiadomości w tej sesji czatu. Odśwież stronę, aby rozpocząć nową sesję.", "mascot");
-        chatSendButton.disabled = true;
-        chatInput.disabled = true;
+        showLimitReached();
         return;
       }
 
@@ -139,9 +186,6 @@
       let reply;
       try {
         reply = await askAI(text);
-        userMessageCount += 1;
-        try { sessionStorage.setItem(MESSAGE_COUNT_KEY, String(userMessageCount)); } catch (error) {}
-        if (typeof recordStreakActivity === "function") recordStreakActivity();
       }
       catch (error) {
         console.warn("Czat AI niedostępny:", error);
@@ -150,12 +194,20 @@
         } catch (fallbackError) {
           reply = "Nie rozumiem jeszcze dokładnie tego pytania. Napisz je krótko i podaj, czy chodzi o przepis, produkty, kalorie, trening czy plan posiłków.";
         }
-        userMessageCount += 1;
-        try { sessionStorage.setItem(MESSAGE_COUNT_KEY, String(userMessageCount)); } catch (storageError) {}
-        if (typeof recordStreakActivity === "function") recordStreakActivity();
       }
       typing.remove();
-      try { await showReply(reply); }
+      try {
+        await showReply(reply);
+        history.push({ role: "user", content: text }, { role: "assistant", content: reply });
+        history = history.slice(-20);
+        transcript.push({ role: "user", content: text }, { role: "assistant", content: reply });
+        transcript = transcript.slice(-100);
+        saveTranscript();
+        userMessageCount += 1;
+        try { sessionStorage.setItem(MESSAGE_COUNT_KEY, String(userMessageCount)); } catch (error) {}
+        if (typeof recordStreakActivity === "function") recordStreakActivity();
+        if (userMessageCount >= MAX_USER_MESSAGES) showLimitReached();
+      }
       finally {
         chatReplyPending = false;
         chatSendButton.disabled = userMessageCount >= MAX_USER_MESSAGES;
