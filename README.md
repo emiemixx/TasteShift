@@ -33,7 +33,7 @@ Backend czatu znajduje się w `api/chat.js`. Klucz API jest używany wyłącznie
 
 1. Zaimportuj repozytorium do Vercel i wdroż projekt wraz z `api/chat.js`.
 2. W ustawieniach projektu Vercel dodaj zmienną środowiskową `OPENROUTER_API_KEY` z kluczem z panelu OpenRouter.
-3. Opcjonalnie ustaw `OPENROUTER_MODEL` (np. `openai/gpt-4o-mini`).
+3. Czat domyślnie używa routera darmowych modeli OpenRouter (`openrouter/free`), więc nie wymaga doładowania kredytów. Darmowe modele mogą mieć limity dostępności i szybkości.
 4. Opcjonalnie ustaw `APP_ORIGIN` na pełny adres wdrożonej aplikacji, np. `https://twoja-aplikacja.vercel.app`.
 5. Ponownie wdroż projekt i przetestuj czat.
 

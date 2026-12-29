@@ -61,7 +61,7 @@ module.exports = async function handler(req, res) {
         ...(process.env.APP_ORIGIN ? { "HTTP-Referer": process.env.APP_ORIGIN } : {}),
         "X-Title": "TasteShift"
       },
-      body: JSON.stringify({ model: process.env.OPENROUTER_MODEL || "openai/gpt-4o-mini", messages, max_tokens: 700, temperature: 0.6 }),
+      body: JSON.stringify({ model: "openrouter/free", messages, max_tokens: 700, temperature: 0.6 }),
       signal: controller.signal
     });
     const result = await upstream.json().catch(() => ({}));
