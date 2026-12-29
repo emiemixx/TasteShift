@@ -48,7 +48,15 @@
   }
 
   function saveTranscript() {
-    try { sessionStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(transcript.slice(-100))); } catch (error) {}
+    try {
+      sessionStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(transcript.slice(-100)));
+      return true;
+    } catch (error) {
+      console.warn("Nie udało się zapisać historii czatu.", error);
+      const note = document.querySelector(".chat-note");
+      if (note) note.textContent = "Nie udało się zapisać historii w tej karcie. Sprawdź ustawienia pamięci przeglądarki.";
+      return false;
+    }
   }
 
   function renderTranscript() {
@@ -338,6 +346,9 @@
   function installRecipesPage() {
     const dashboardNav = document.querySelector(".dashboard-nav");
     if (!dashboardNav) return;
+    const RECIPES_KEY = "tasteshift.my-recipes.v1";
+    const CATEGORIES_KEY = "tasteshift.recipe-categories.v1";
+    const defaultCategories = ["Śniadania", "Obiady", "Kolacje", "Przekąski", "Desery"];
     const oldButton = Array.from(dashboardNav.querySelectorAll(".nav-item")).find(item => item.textContent.includes("Moje przepisy"));
     if (oldButton) {
       const link = document.createElement("a");
@@ -353,9 +364,261 @@
       page.className = "page replace-page";
       page.setAttribute("aria-label", "Moje przepisy");
       page.hidden = true;
-      page.innerHTML = '<header class="settings-page-header"><div><h1>Moje przepisy</h1><p>Tutaj pojawią się zapisane przepisy.</p></div><a class="planner-back" href="#glowny">← Wróć do panelu</a></header><section class="replace-box"><h2>Brak zapisanych przepisów</h2><p>Ta sekcja jest już dostępna i będzie uzupełniana w kolejnej wersji.</p></section>';
+      page.innerHTML = `
+        <style>
+          .my-recipes-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+          .my-recipes-toolbar button,.recipe-submit{min-height:40px;padding:8px 14px;border:0;border-radius:10px;background:#608b5d;color:#fff;cursor:pointer;font:inherit;font-weight:700}
+          .recipe-category-list{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
+          .recipe-category-filter{padding:7px 12px;border:1px solid #dfe8d4;border-radius:99px;background:#fff;color:#526751;cursor:pointer;font:inherit;font-size:.8rem}
+          .recipe-category-filter[aria-pressed=true]{background:#e8f0df;border-color:#94af7e}
+          .recipe-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 20px;padding:18px;border:1px solid #e3eadc;border-radius:16px;background:#fbfdf8}
+          .recipe-editor[hidden],.recipe-category-form[hidden]{display:none}
+          .recipe-editor label,.recipe-category-form label{display:grid;gap:5px;color:#526751;font-size:.78rem;font-weight:700}
+          .recipe-editor input,.recipe-editor select,.recipe-editor textarea,.recipe-category-form input{width:100%;min-width:0;padding:9px 10px;border:1px solid #dfe6d9;border-radius:9px;background:#fff;font:inherit;font-size:.82rem}
+          .recipe-editor textarea{min-height:85px;resize:vertical}
+          .recipe-editor .recipe-field-wide{grid-column:1/-1}
+          .recipe-image-preview{width:84px;height:84px;object-fit:cover;border-radius:14px;border:1px solid #e3eadc}
+          .recipe-image-preview[hidden]{display:none}
+          .recipe-category-form{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:0 0 16px;padding:14px;border:1px solid #e3eadc;border-radius:14px;background:#fbfdf8}
+          .recipe-category-form label{flex:1}
+          .recipe-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+          .recipe-card{overflow:hidden;border:1px solid #e3eadc;border-radius:16px;background:#fff}
+          .recipe-card-image{display:grid;width:100%;height:160px;place-items:center;object-fit:cover;background:linear-gradient(145deg,#eef4e8,#fff8eb);font-size:2.6rem}
+          .recipe-card-copy{padding:14px}
+          .recipe-card-copy h2{margin:0;color:#3e704b;font-size:1rem}
+          .recipe-card-category{display:inline-block;margin:7px 0;padding:3px 8px;border-radius:99px;background:#eef4e8;color:#526751;font-size:.7rem}
+          .recipe-card-copy h3{margin:10px 0 4px;color:#526751;font-size:.77rem}
+          .recipe-card-copy p{margin:0;color:#718075;font-size:.78rem;line-height:1.5;white-space:pre-line}
+          .recipe-card-delete{margin-top:12px;padding:6px 10px;border:1px solid #ead8c2;border-radius:8px;background:#fff;color:#875332;cursor:pointer;font:inherit;font-size:.75rem}
+          .recipe-empty{padding:28px 18px;border:1px dashed #cdddbb;border-radius:16px;background:#fbfdf8;color:#667563;text-align:center}
+          .recipe-form-message{grid-column:1/-1;margin:0;color:#667563;font-size:.78rem}
+          @media(max-width:600px){.recipe-editor{grid-template-columns:1fr}.recipe-editor .recipe-field-wide{grid-column:auto}}
+        </style>
+        <header class="settings-page-header"><div><h1>Moje przepisy</h1><p>Zapisuj własne pomysły, porządkuj je kategoriami i dodawaj zdjęcia.</p></div><a class="planner-back" href="#glowny">← Wróć do panelu</a></header>
+        <div class="my-recipes-toolbar">
+          <button type="button" id="toggleRecipeForm">＋ Dodaj przepis</button>
+          <button type="button" id="toggleRecipeCategoryForm">＋ Dodaj kategorię</button>
+        </div>
+        <form class="recipe-category-form" id="recipeCategoryForm" hidden>
+          <label for="newRecipeCategory">Nazwa kategorii<input id="newRecipeCategory" name="newRecipeCategory" maxlength="40" required placeholder="Np. Szybkie obiady"></label>
+          <button class="recipe-submit" type="submit">Zapisz kategorię</button>
+        </form>
+        <form class="recipe-editor" id="recipeEditor" hidden>
+          <label>Nazwa przepisu<input name="title" maxlength="80" required placeholder="Np. Makaron z warzywami"></label>
+          <label>Kategoria<select name="category" required></select></label>
+          <label class="recipe-field-wide">Składniki<textarea name="ingredients" maxlength="1200" required placeholder="Wpisz składniki, każdy w nowej linii"></textarea></label>
+          <label class="recipe-field-wide">Przygotowanie<textarea name="instructions" maxlength="2000" required placeholder="Opisz krótko kolejne kroki"></textarea></label>
+          <label>Zdjęcie przepisu<input name="image" type="file" accept="image/*"></label>
+          <div><span class="recipe-form-label">Podgląd zdjęcia</span><img class="recipe-image-preview" id="recipeImagePreview" alt="Podgląd zdjęcia przepisu" hidden></div>
+          <button class="recipe-submit recipe-field-wide" type="submit">Zapisz przepis</button>
+          <p class="recipe-form-message" id="recipeFormMessage" aria-live="polite"></p>
+        </form>
+        <nav class="recipe-category-list" id="recipeCategoryList" aria-label="Filtruj przepisy"></nav>
+        <section class="recipe-list" id="recipeList" aria-live="polite"></section>`;
       document.getElementById("app").append(page);
     }
+
+    const recipesPage = document.getElementById("recipesPage");
+    const recipeEditor = recipesPage.querySelector("#recipeEditor");
+    const categoryForm = recipesPage.querySelector("#recipeCategoryForm");
+    const recipeFormMessage = recipesPage.querySelector("#recipeFormMessage");
+    let activeCategory = "Wszystkie";
+    let selectedImage = "";
+
+    function readStored(key, fallback) {
+      try {
+        const value = JSON.parse(localStorage.getItem(key) || "null");
+        return Array.isArray(value) ? value : fallback;
+      } catch (error) {
+        console.warn("Nie udało się odczytać danych przepisów.", error);
+        return fallback;
+      }
+    }
+
+    function getCategories() {
+      const saved = readStored(CATEGORIES_KEY, []);
+      return [...new Set([...defaultCategories, ...saved.filter(item => typeof item === "string" && item.trim())])];
+    }
+
+    function saveStored(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch (error) {
+        recipeFormMessage.textContent = "Nie udało się zapisać. Zdjęcie może być za duże — wybierz mniejsze i spróbuj ponownie.";
+        return false;
+      }
+    }
+
+    function renderCategoryOptions() {
+      const select = recipeEditor.elements.category;
+      const categories = getCategories();
+      select.replaceChildren(...categories.map(category => {
+        const option = document.createElement("option");
+        option.value = category;
+        option.textContent = category;
+        return option;
+      }));
+      const filters = recipesPage.querySelector("#recipeCategoryList");
+      filters.replaceChildren();
+      ["Wszystkie", ...categories].forEach(category => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "recipe-category-filter";
+        button.textContent = category;
+        button.setAttribute("aria-pressed", String(activeCategory === category));
+        button.addEventListener("click", () => { activeCategory = category; renderRecipesList(); });
+        filters.append(button);
+      });
+    }
+
+    function renderRecipesList() {
+      const target = recipesPage.querySelector("#recipeList");
+      const recipes = readStored(RECIPES_KEY, []);
+      const visible = activeCategory === "Wszystkie" ? recipes : recipes.filter(recipe => recipe.category === activeCategory);
+      target.replaceChildren();
+      if (!visible.length) {
+        const empty = document.createElement("div");
+        empty.className = "recipe-empty";
+        const heading = document.createElement("h2");
+        const detail = document.createElement("p");
+        heading.textContent = recipes.length ? "Brak przepisów w tej kategorii" : "Tu będą Twoje przepisy";
+        detail.textContent = recipes.length ? "Wybierz inną kategorię albo dodaj przepis." : "Dodaj pierwszy przepis — możesz też dodać własne kategorie i zdjęcia.";
+        empty.append(heading, detail);
+        target.append(empty);
+        return;
+      }
+      visible.forEach(recipe => {
+        const card = document.createElement("article");
+        card.className = "recipe-card";
+        if (recipe.image) {
+          const image = document.createElement("img");
+          image.className = "recipe-card-image";
+          image.src = recipe.image;
+          image.alt = "Zdjęcie przepisu: " + recipe.title;
+          card.append(image);
+        } else {
+          const placeholder = document.createElement("div");
+          placeholder.className = "recipe-card-image";
+          placeholder.setAttribute("aria-hidden", "true");
+          placeholder.textContent = "🍲";
+          card.append(placeholder);
+        }
+        const copy = document.createElement("div");
+        copy.className = "recipe-card-copy";
+        const title = document.createElement("h2");
+        title.textContent = recipe.title;
+        const category = document.createElement("span");
+        category.className = "recipe-card-category";
+        category.textContent = recipe.category;
+        copy.append(title, category);
+        [["Składniki", recipe.ingredients], ["Przygotowanie", recipe.instructions]].forEach(([headingText, content]) => {
+          const heading = document.createElement("h3");
+          heading.textContent = headingText;
+          const paragraph = document.createElement("p");
+          paragraph.textContent = content;
+          copy.append(heading, paragraph);
+        });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "recipe-card-delete";
+        remove.textContent = "Usuń przepis";
+        remove.addEventListener("click", () => {
+          const updated = readStored(RECIPES_KEY, []).filter(item => item.id !== recipe.id);
+          if (saveStored(RECIPES_KEY, updated)) renderRecipesList();
+        });
+        copy.append(remove);
+        card.append(copy);
+        target.append(card);
+      });
+    }
+
+    recipesPage.querySelector("#toggleRecipeForm").addEventListener("click", () => {
+      recipeEditor.hidden = !recipeEditor.hidden;
+      if (!recipeEditor.hidden) recipeEditor.elements.title.focus();
+    });
+    recipesPage.querySelector("#toggleRecipeCategoryForm").addEventListener("click", () => {
+      categoryForm.hidden = !categoryForm.hidden;
+      if (!categoryForm.hidden) categoryForm.elements.newRecipeCategory.focus();
+    });
+    categoryForm.addEventListener("submit", event => {
+      event.preventDefault();
+      const input = categoryForm.elements.newRecipeCategory;
+      const name = input.value.trim();
+      if (!name) return;
+      const categories = getCategories();
+      if (categories.some(category => category.toLocaleLowerCase("pl-PL") === name.toLocaleLowerCase("pl-PL"))) {
+        input.setCustomValidity("Taka kategoria już istnieje.");
+        input.reportValidity();
+        input.setCustomValidity("");
+        return;
+      }
+      if (saveStored(CATEGORIES_KEY, [...readStored(CATEGORIES_KEY, []), name])) {
+        input.value = "";
+        activeCategory = name;
+        renderCategoryOptions();
+        renderRecipesList();
+        categoryForm.hidden = true;
+      }
+    });
+    const imageInput = recipeEditor.elements.image;
+    imageInput.addEventListener("change", () => {
+      const file = imageInput.files && imageInput.files[0];
+      selectedImage = "";
+      const preview = recipesPage.querySelector("#recipeImagePreview");
+      if (!file) { preview.hidden = true; return; }
+      if (!file.type.startsWith("image/")) {
+        recipeFormMessage.textContent = "Wybierz plik graficzny.";
+        imageInput.value = "";
+        return;
+      }
+      if (file.size > 1024 * 1024) {
+        recipeFormMessage.textContent = "Zdjęcie może mieć maksymalnie 1 MB.";
+        imageInput.value = "";
+        preview.hidden = true;
+        return;
+      }
+      const reader = new FileReader();
+      reader.addEventListener("load", () => {
+        if (typeof reader.result !== "string") {
+          recipeFormMessage.textContent = "Nie udało się odczytać zdjęcia. Spróbuj wybrać je ponownie.";
+          return;
+        }
+        selectedImage = reader.result;
+        preview.src = selectedImage;
+        preview.hidden = false;
+        recipeFormMessage.textContent = "";
+      });
+      reader.addEventListener("error", () => { recipeFormMessage.textContent = "Nie udało się odczytać zdjęcia."; });
+      reader.readAsDataURL(file);
+    });
+    recipeEditor.addEventListener("submit", event => {
+      event.preventDefault();
+      const recipe = {
+        id: window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2),
+        title: recipeEditor.elements.title.value.trim(),
+        category: recipeEditor.elements.category.value,
+        ingredients: recipeEditor.elements.ingredients.value.trim(),
+        instructions: recipeEditor.elements.instructions.value.trim(),
+        image: selectedImage
+      };
+      if (!recipe.title || !recipe.ingredients || !recipe.instructions) {
+        recipeFormMessage.textContent = "Uzupełnij nazwę, składniki i przygotowanie.";
+        return;
+      }
+      const recipes = readStored(RECIPES_KEY, []);
+      if (!saveStored(RECIPES_KEY, [...recipes, recipe])) return;
+      recipeEditor.reset();
+      selectedImage = "";
+      recipesPage.querySelector("#recipeImagePreview").hidden = true;
+      recipeFormMessage.textContent = "Przepis zapisany w tej przeglądarce.";
+      activeCategory = "Wszystkie";
+      renderCategoryOptions();
+      renderRecipesList();
+      recordStreakActivity();
+    });
+    renderCategoryOptions();
+    renderRecipesList();
 
     function renderRecipes() {
       const recipes = document.getElementById("recipesPage");

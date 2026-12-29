@@ -7,6 +7,7 @@ TasteShift to aplikacja o jedzeniu, która pomaga planować posiłki, wspierać 
 - Liczenie kalorii i makroskładników.
 - Pomoc w układaniu planu posiłków.
 - Przepisy, które użytkownicy mogą udostępniać publicznie albo zachować jako prywatne.
+- Własne przepisy, kategorie i zdjęcia zapisywane lokalnie w przeglądarce.
 - Propozycje zdrowszych zamienników produktów i dań.
 - Podpowiedzi, co warto zjeść przed treningiem i po nim.
 - Chat do rozmów i uzyskiwania pomocy związanej z jedzeniem.

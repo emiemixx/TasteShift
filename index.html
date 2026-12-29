@@ -877,14 +877,30 @@
       return new Set(styleOptions.filter(option => option.checked).map(option => option.id));
     }
 
+    const lastDashboardPhrases = {};
+    const dashboardPhraseSets = {
+      kind: ["Spokojnie — jesteśmy po Twojej stronie.", "Bez pośpiechu, znajdziemy coś dla Ciebie.", "Miło, że tu jesteś. Zacznijmy od małego kroku."],
+      motivation: ["Wybierz jeden krok i działaj.", "Mały ruch też przybliża Cię do celu.", "Dasz radę — zacznij od tego, co dziś realne."],
+      educational: ["Małe wybory pomagają budować nawyki.", "Wiedza o składzie ułatwia świadomy wybór.", "Każdy produkt może pasować do różnego planu."],
+      sarcasm: ["Bez dramatu, lodówka nie ucieknie.", "Spokojnie, brokuł nie będzie dziś oceniał.", "Kuchenny kryzys? Łyżka i plan już w drodze."],
+      neutral: ["Zacznij od narzędzia, którego dziś potrzebujesz.", "Wybierz funkcję, która przyda Ci się teraz.", "Twoje narzędzia i inspiracje są gotowe."]
+    };
+
+    function dashboardPhrase(key, options) {
+      const previous = lastDashboardPhrases[key];
+      const choices = options.filter(option => option !== previous);
+      const value = choices[Math.floor(Math.random() * choices.length)] || options[0];
+      lastDashboardPhrases[key] = value;
+      return value;
+    }
+
     function styleToolLine() {
       const selected = selectedStyleIds();
       const lines = [];
-      if (selected.has("kind")) lines.push("Na spokojnie — to tylko inspiracja.");
-      if (selected.has("motivation")) lines.push("Wybierz jedną rzecz i działaj.");
-      if (selected.has("educational")) lines.push("Pamiętaj, że wartości i potrzeby mogą się różnić.");
-      if (selected.has("sarcasm")) lines.push("Bez kulinarnej tragedii, damy radę.");
-      if (selected.has("neutral") || !lines.length) lines.push("Dopasuj propozycję do swoich potrzeb.");
+      ["kind", "motivation", "educational", "sarcasm"].forEach(style => {
+        if (selected.has(style)) lines.push(dashboardPhrase("tool-" + style, dashboardPhraseSets[style]));
+      });
+      if (selected.has("neutral") || !lines.length) lines.push(dashboardPhrase("tool-neutral", dashboardPhraseSets.neutral));
       return lines.join(" ");
     }
 
@@ -892,33 +908,103 @@
 
     function updateDashboardCopy() {
       const selected = selectedStyleIds();
-      const sarcasm = selected.has("sarcasm");
-      const kind = selected.has("kind");
-      const motivation = selected.has("motivation");
+      const style = ["sarcasm", "kind", "motivation", "educational", "neutral"].find(item => selected.has(item)) || "neutral";
+      const details = ["kind", "motivation", "educational", "sarcasm"].filter(item => selected.has(item)).map(item =>
+        dashboardPhrase("subtitle-" + item, dashboardPhraseSets[item])
+      );
+      if (selected.has("neutral") || !details.length) details.push(dashboardPhrase("subtitle-neutral", dashboardPhraseSets.neutral));
+      const titles = {
+        sarcasm: ["No to, co dziś gotujemy?", "Lodówka gotowa. A Ty?", "Zamieniamy „co zjeść?” w plan."],
+        kind: ["Dobrze, że jesteś.", "Miło Cię widzieć.", "Rozgość się i wybierz spokojnie."],
+        motivation: ["Twój rytm. Twój następny krok.", "Gotowa na mały postęp?", "Zaczynamy od tego, co realne."],
+        educational: ["Wiedza na talerzu.", "Sprawdź, co pasuje do Ciebie.", "Małe wybory, więcej świadomości."],
+        neutral: ["Witaj w swojej przestrzeni.", "Twoje miejsce na dobry plan.", "Od czego dziś zaczniemy?"]
+      };
+      const kickers = {
+        sarcasm: ["Bez dramatu, coś wymyślimy.", "Kuchnia wzywa. Bez paniki.", "Dziś gotujemy, nie filozofujemy."],
+        kind: ["Twoje miejsce. Twoje tempo.", "Dobrze, że jesteś — działamy po swojemu.", "Spokojnie, jesteś u siebie."],
+        motivation: ["Twoja arena. Twój rytm.", "Każdy mały krok się liczy.", "Jeden wybór na raz."],
+        educational: ["Poznaj swoje możliwości.", "Wybory z głową, bez presji.", "Informacje, które pomagają."],
+        neutral: ["Twoje miejsce. Twój rytm.", "Wybierz własny kierunek.", "Wszystko, czego potrzebujesz na start."]
+      };
+      const toolPrompts = {
+        sarcasm: ["Sprawdźmy, co kryje lodówka.", "Wybierz narzędzie — obiecujemy, nie gryzie.", "No to lecimy. Który temat dziś ratujemy?"],
+        kind: ["Wybierz bez pośpiechu.", "Zacznij tam, gdzie Ci wygodnie.", "Wybierz coś dla siebie — spokojnie."],
+        motivation: ["Wybierz krok i ruszaj.", "Jeden mały krok na początek.", "Wybierz cel i działamy."],
+        educational: ["Poznaj narzędzia i inspiracje.", "Sprawdź, co pomoże Ci wybrać.", "Informacje i pomysły w jednym miejscu."],
+        neutral: ["Wybierz, od czego chcesz zacząć.", "Oto narzędzia do Twojej dyspozycji.", "Znajdź funkcję dla siebie."]
+      };
       const educational = selected.has("educational");
-      const neutralMode = selected.has("neutral");
-      const details = [];
-      if (kind) details.push("Spokojnie — jesteśmy po Twojej stronie.");
-      if (motivation) details.push("Wybierz jeden krok i działaj.");
-      if (educational) details.push("Małe wybory pomagają budować nawyki.");
-      if (sarcasm) details.push("Bez dramatu, lodówka nie ucieknie.");
-      if (neutralMode || details.length === 0) details.push("Zacznij od narzędzia, którego dziś potrzebujesz.");
-      document.getElementById("dashboardKicker").textContent = motivation ? "Twoja arena. Twój rytm." : "Twoje miejsce. Twój rytm.";
-      document.getElementById("dashboardTitle").textContent = sarcasm ? "No to co dziś gotujemy?" : kind ? "Dobrze, że jesteś." : "Witaj w swojej przestrzeni.";
+      document.getElementById("dashboardKicker").textContent = dashboardPhrase("kicker-" + style, kickers[style]);
+      document.getElementById("dashboardTitle").textContent = dashboardPhrase("title-" + style, titles[style]);
       document.getElementById("dashboardSubtitle").textContent = details.join(" ");
       document.getElementById("toolsHeading").textContent = educational ? "Narzędzia i inspiracje" : "Twoje narzędzia";
-      document.getElementById("toolsPrompt").textContent = motivation ? "Wybierz krok i ruszaj" : kind ? "Wybierz bez pośpiechu" : "Wybierz, od czego chcesz zacząć";
+      document.getElementById("toolsPrompt").textContent = dashboardPhrase("prompt-" + style, toolPrompts[style]);
+      const cardOptions = {
+        kind: [
+          "Podaj składniki — poszukamy pomysłu razem.",
+          "Wspólnie znajdziemy coś z tego, co masz.",
+          "Napisz, co jest w kuchni. Coś wymyślimy."
+        ],
+        sarcasm: [
+          "Sprawdźmy, co dobrego kryje ta lodówka.",
+          "Otwórz lodówkę. Może tym razem coś podpowie.",
+          "Składniki czekają. Nie każmy im dłużej."
+        ],
+        motivation: [
+          "Wykorzystaj to, co masz, i działaj.",
+          "Szybki pomysł? Zaczynamy od składników.",
+          "Jeden przepis i posiłek z głowy."
+        ],
+        educational: [
+          "Połącz składniki w prosty, zbilansowany posiłek.",
+          "Sprawdź, jak z dostępnych składników złożyć posiłek.",
+          "Dobierz źródło białka i dodatki do swoich składników."
+        ],
+        neutral: [
+          "Wpisz składniki i znajdź pasujący przepis.",
+          "Podaj składniki, a poszukamy pomysłu.",
+          "Znajdź przepis z produktów, które masz."
+        ]
+      };
+      const nutritionOptions = {
+        kind: ["Sprawdź orientacyjne wartości — bez presji.", "Poznaj makro porcji i wybierz po swojemu.", "Zobacz wartości, które pomogą Ci zaplanować posiłek."],
+        sarcasm: ["Policzmy makro, nie ziarenka ryżu.", "Liczby bez dramatu — porcja wystarczy.", "Sprawdźmy makro, zanim kalkulator się obrazi."],
+        motivation: ["Poznaj wartości i zrób kolejny krok.", "Sprawdź porcję — łatwiej zaplanować dzień.", "Mała analiza, konkretny plan."],
+        educational: ["Poznaj orientacyjne kalorie i makro porcji.", "Porównaj białko, tłuszcze i węglowodany.", "Zobacz, jak porcja wpływa na wartości."],
+        neutral: ["Sprawdź kalorie i makroskładniki porcji.", "Poznaj orientacyjne wartości swojego posiłku.", "Wpisz składniki i sprawdź makro."]
+      };
+      const quickMealOptions = {
+        kind: ["Na spokojnie: pomysły na szybki posiłek.", "Znajdź coś dobrego bez pośpiechu.", "Prosty posiłek, dopasowany do Twojego dnia."],
+        sarcasm: ["Głód nie poczeka na długi naradę.", "Szybki posiłek, zanim lodówka zamknie zmianę.", "Coś na szybko? Kuchenny alarm odwołany."],
+        motivation: ["Szybki pomysł i działamy.", "Wybierz posiłek i ruszaj dalej.", "Konkretna przekąska, dobry następny krok."],
+        educational: ["Dobierz szybki posiłek do swojej ochoty.", "Prosty pomysł z produktów, które lubisz.", "Zobacz szybkie propozycje na różne porcje."],
+        neutral: ["Pomysły na prosty posiłek, gdy liczy się każda minuta.", "Znajdź coś prostego i szybkiego.", "Szybka inspiracja na mały lub większy głód."]
+      };
+      const inspirationOptions = {
+        kind: ["Kilka spokojnych pomysłów na cały dzień.", "Znajdźmy inspirację, która pasuje do Ciebie.", "Pomysły na posiłki — wybieraj po swojemu."],
+        sarcasm: ["Śniadanie, obiad, kolacja — lodówka ma plan.", "Inspiracje, zanim padnie klasyczne „nie wiem”.", "Pomysły na dzień bez kulinarnego dramatu."],
+        motivation: ["Zaplanuj dzień po swojemu.", "Jeden dobry pomysł na każdy posiłek.", "Wybierz inspirację i działaj."],
+        educational: ["Odkryj pomysły na różne posiłki.", "Zaplanuj różnorodny dzień, krok po kroku.", "Inspiracje na śniadanie, obiad i kolację."],
+        neutral: ["Odkryj pomysły na śniadanie, obiad i kolację.", "Znajdź inspirację na kolejny posiłek.", "Przeglądaj propozycje na cały dzień."]
+      };
       const cardDescriptions = [
-        kind ? "Podaj składniki — poszukamy pomysłu razem." : sarcasm ? "Sprawdźmy, co dobrego kryje ta lodówka." : "Wpisz składniki i znajdź pasujący przepis.",
-        educational ? "Zobacz orientacyjne kalorie i makro porcji." : "Sprawdź orientacyjne kalorie i makroskładniki porcji.",
-        motivation ? "Szybki, konkretny pomysł. Bez wymówek i bez spiny." : "Pomysły na prosty posiłek, gdy liczy się każda minuta.",
-        kind ? "Kilka spokojnych pomysłów na cały dzień." : "Odkryj pomysły na śniadanie, obiad i kolację."
+        dashboardPhrase("card-0-" + style, cardOptions[style]),
+        dashboardPhrase("card-1-" + style, nutritionOptions[style]),
+        dashboardPhrase("card-2-" + style, quickMealOptions[style]),
+        dashboardPhrase("card-3-" + style, inspirationOptions[style])
       ];
       document.querySelectorAll(".dashboard-card").forEach((card, index) => {
         card.querySelector("p").textContent = cardDescriptions[index];
       });
-      const tempoText = sarcasm ? "Bez wymówek, bez spiny" : motivation ? "Twój rytm, Twój cel" : educational ? "Wybory z głową" : kind ? "Spokojnie, po swojemu" : "Twój panel, Twoje tempo";
-      document.getElementById("dashboardTempo").textContent = tempoText;
+      const tempoOptions = {
+        sarcasm: ["Bez wymówek, bez spiny", "Lodówka ogarnięta. Ty też dasz radę.", "Smacznie, bez wielkiej filozofii."],
+        motivation: ["Twój rytm, Twój cel", "Mały krok, dobry kierunek", "Działaj w swoim tempie"],
+        educational: ["Wybory z głową", "Wiedza bez presji", "Świadomie, po swojemu"],
+        kind: ["Spokojnie, po swojemu", "Z troską o siebie", "Własne tempo jest w porządku"],
+        neutral: ["Twój panel, Twoje tempo", "Wybierz własny rytm", "Plan, który pasuje do Ciebie"]
+      };
+      document.getElementById("dashboardTempo").textContent = dashboardPhrase("tempo-" + style, tempoOptions[style]);
       if (activeToolId && !toolPanel.hidden) toolDescription.textContent = `${toolDefinitions[activeToolId].description} ${styleToolLine()}`;
     }
 
