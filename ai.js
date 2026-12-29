@@ -197,6 +197,15 @@
       }
       catch (error) {
         console.warn("Czat AI niedostępny:", error);
+        const errorMessage = error instanceof Error ? error.message : "";
+        if (/przeciążon|przeciaz|rate.?limit/i.test(errorMessage)) {
+          const notice = document.createElement("div");
+          notice.className = "chat-message mascot chat-overload-notice";
+          notice.setAttribute("role", "status");
+          notice.textContent = "System jest chwilowo przeciążony. Odpowiedź może być mniej dopasowana — spróbuj ponownie za chwilę.";
+          chatMessages.append(notice);
+          chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
         try {
           reply = addChatStyle(answerFoodQuestion(text));
         } catch (fallbackError) {
