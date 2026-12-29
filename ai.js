@@ -96,12 +96,9 @@
         return;
       }
 
-      userMessageCount += 1;
-      try { sessionStorage.setItem(MESSAGE_COUNT_KEY, String(userMessageCount)); } catch (error) {}
       chatReplyPending = true;
       chatSendButton.disabled = true;
       addChatMessage(text, "user");
-      if (typeof recordStreakActivity === "function") recordStreakActivity();
       chatInput.value = "";
       const typing = document.createElement("div");
       typing.className = "chat-message mascot chat-typing";
@@ -111,7 +108,12 @@
       chatMessages.scrollTop = chatMessages.scrollHeight;
 
       let reply;
-      try { reply = await askAI(text); }
+      try {
+        reply = await askAI(text);
+        userMessageCount += 1;
+        try { sessionStorage.setItem(MESSAGE_COUNT_KEY, String(userMessageCount)); } catch (error) {}
+        if (typeof recordStreakActivity === "function") recordStreakActivity();
+      }
       catch (error) {
         console.warn("Czat AI niedostępny:", error);
         const message = error instanceof Error ? error.message : "";
