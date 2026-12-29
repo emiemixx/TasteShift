@@ -65,7 +65,23 @@ module.exports = async function handler(req, res) {
       signal: controller.signal
     });
     const result = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) return sendJson(res, 502, { error: "Usługa AI chwilowo nie odpowiada. Spróbuj ponownie za chwilę." });
+    if (!upstream.ok) {
+      console.error("OpenRouter request failed:", {
+        status: upstream.status,
+        code: result?.error?.code,
+        type: result?.error?.type
+      });
+      if (upstream.status === 401 || upstream.status === 403) {
+        return sendJson(res, 502, { error: "Klucz OpenRouter jest nieprawidłowy lub nie ma wymaganych uprawnień." });
+      }
+      if (upstream.status === 429) {
+        return sendJson(res, 502, { error: "OpenRouter przekroczył limit lub saldo konta jest niewystarczające." });
+      }
+      if (upstream.status === 400) {
+        return sendJson(res, 502, { error: "Model OpenRouter jest nieprawidłowy lub niedostępny." });
+      }
+      return sendJson(res, 502, { error: "Usługa AI chwilowo nie odpowiada. Spróbuj ponownie za chwilę." });
+    }
     const reply = result?.choices?.[0]?.message?.content;
     if (typeof reply !== "string" || !reply.trim()) return sendJson(res, 502, { error: "Usługa AI nie zwróciła odpowiedzi." });
     return sendJson(res, 200, { reply: reply.trim() });
