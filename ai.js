@@ -114,8 +114,8 @@
       try { reply = await askAI(text); }
       catch (error) {
         console.warn("Czat AI niedostępny:", error);
-        try { reply = addChatStyle(answerFoodQuestion(text)); }
-        catch (fallbackError) { reply = "Przepraszam, usługa AI nie odpowiada. Spróbuj ponownie za moment."; }
+        const message = error instanceof Error ? error.message : "";
+        reply = message || "Przepraszam, usługa AI nie odpowiada. Spróbuj ponownie za moment.";
       }
       typing.remove();
       try { await showReply(reply); }
