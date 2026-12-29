@@ -77,6 +77,9 @@ module.exports = async function handler(req, res) {
       if (upstream.status === 429) {
         return sendJson(res, 502, { error: "OpenRouter przekroczył limit lub saldo konta jest niewystarczające." });
       }
+      if (upstream.status === 402) {
+        return sendJson(res, 502, { error: "OpenRouter wymaga środków na koncie albo limit wydatków klucza został wyczerpany." });
+      }
       if (upstream.status === 400) {
         return sendJson(res, 502, { error: "Model OpenRouter jest nieprawidłowy lub niedostępny." });
       }
