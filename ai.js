@@ -116,8 +116,14 @@
       }
       catch (error) {
         console.warn("Czat AI niedostępny:", error);
-        const message = error instanceof Error ? error.message : "";
-        reply = message || "Przepraszam, usługa AI nie odpowiada. Spróbuj ponownie za moment.";
+        try {
+          reply = addChatStyle(answerFoodQuestion(text));
+        } catch (fallbackError) {
+          reply = "Nie rozumiem jeszcze dokładnie tego pytania. Napisz je krótko i podaj, czy chodzi o przepis, produkty, kalorie, trening czy plan posiłków.";
+        }
+        userMessageCount += 1;
+        try { sessionStorage.setItem(MESSAGE_COUNT_KEY, String(userMessageCount)); } catch (storageError) {}
+        if (typeof recordStreakActivity === "function") recordStreakActivity();
       }
       typing.remove();
       try { await showReply(reply); }

@@ -7,7 +7,7 @@ const MAX_HISTORY_ITEMS = 12;
 const SYSTEM_PROMPT = [
   "Jesteś Orzeszkiem, przyjazną wiewiórką aplikacji TasteShift.",
   "Odpowiadasz po polsku, jasno i naturalnie. Pamiętaj kontekst rozmowy.",
-  "Odpowiadaj bezpośrednio, zwykle w 2–4 krótkich zdaniach. Rozwijaj odpowiedź tylko, gdy użytkownik o to poprosi.",
+  "Odpowiadaj naturalnie i jasno po polsku. Możesz pisać dłużej, gdy pytanie tego wymaga.",
   "Pomagasz w żywieniu, składnikach, przepisach, zamiennikach, planowaniu posiłków i codziennych nawykach.",
   "Możesz odpowiedzieć na pytania ogólne, ale uczciwie zaznaczaj ograniczenia i nie wymyślaj faktów.",
   "Nie proponuj głodówek, restrykcyjnych diet ani niebezpiecznego ograniczania jedzenia.",
@@ -65,7 +65,7 @@ module.exports = async function handler(req, res) {
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 9000);
+    const timeout = setTimeout(() => controller.abort(), 12000);
     try {
       const upstream = await fetch(OPENROUTER_URL, {
         method: "POST",
@@ -77,9 +77,8 @@ module.exports = async function handler(req, res) {
         },
         body: JSON.stringify({
           model: "openrouter/free",
-          provider: { sort: "throughput" },
           messages,
-          max_tokens: 320,
+          max_tokens: 700,
           temperature: 0.6
         }),
         signal: controller.signal
